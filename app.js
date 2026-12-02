@@ -9,7 +9,8 @@ function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('show');se
 function save(){localStorage.setItem('lv_cart',JSON.stringify(cart));$('#cartN').textContent=cart.reduce((a,i)=>a+i.q,0)}
 function card(p){const off=p.s?Math.round((1-p.s/p.p)*100):0;
  return `<a class="card rv" href="#/p/${p.id}">${off?`<span class="off">-${off}%</span>`:''}<div class="im"><img loading="lazy" src="${p.img[0]}" alt="${esc(p.n)}"></div>${p.free?'<span class="fs">شحن مجاني</span>':''}<div class="in"><h3>${esc(p.n)}</h3><div class="pr"><b>${fmt(price(p))}</b>${p.s?`<s>${fmt(p.p)}</s>`:''}</div></div></a>`}
-function reveal(){const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}}),{threshold:.08});document.querySelectorAll('.rv').forEach(e=>io.observe(e));
+function reveal(){setTimeout(()=>document.querySelectorAll('.rv').forEach(e=>e.classList.add('in')),2500);if(!('IntersectionObserver' in window)){document.querySelectorAll('.rv').forEach(e=>e.classList.add('in'));return}
+ const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}}),{threshold:.08});document.querySelectorAll('.rv').forEach(e=>io.observe(e));
  document.querySelectorAll('.card').forEach(c=>{c.addEventListener('mousemove',e=>{const r=c.getBoundingClientRect(),x=(e.clientX-r.left)/r.width-.5,y=(e.clientY-r.top)/r.height-.5;c.style.transform=`perspective(700px) rotateY(${x*10}deg) rotateX(${-y*10}deg) translateY(-6px)`});c.addEventListener('mouseleave',()=>c.style.transform='')})}
 function catsBar(cur){$('#cats').innerHTML=CATS.map(([k,n])=>`<a href="#/${k==='all'?'':'c/'+k}" class="${cur===k?'on':''}">${n}</a>`).join('')}
 function home(){catsBar('all');
@@ -56,8 +57,16 @@ $('#cartBtn').onclick=openCart;$('#closeD').onclick=()=>$('#drawer').classList.r
 let st;$('#q').oninput=e=>{clearTimeout(st);st=setTimeout(()=>{const v=e.target.value.trim();location.hash=v?'#/s/'+encodeURIComponent(v):'#/'},250)};
 function route(){const h=location.hash.replace('#/','').split('/');document.title='لافكسا | LAVXA';
  if(h[0]==='p')product(h[1]);else if(h[0]==='c')list(h[1]);else if(h[0]==='s')list('all',decodeURIComponent(h[1]||''));else home()}
-async function load(){let d=null;
- if(window.LV&&LV.url){try{const r=await fetch(LV.url+'/rest/v1/products?select=data,sort&active=eq.true&order=sort.asc&limit=1000',{headers:{apikey:LV.key}});if(r.ok){const j=await r.json();if(j.length)d=j.map(x=>x.data)}}catch(e){}}
- if(!d)d=await (await fetch('products.json')).json();
- P=d;save();route();addEventListener('hashchange',route)}
+function boot(){route();addEventListener('hashchange',route)}
+async function load(){
+ document.documentElement.classList.add('js');
+ let local=null;
+ try{local=await (await fetch('products.json',{cache:'no-cache'})).json()}catch(e){}
+ if(local&&local.length){P=local;save();boot()}
+ let remote=null;
+ if(window.LV&&LV.url){try{const ac=new AbortController();const t=setTimeout(()=>ac.abort(),7000);const r=await fetch(LV.url+'/rest/v1/products?select=data,sort&active=eq.true&order=sort.asc&limit=1000',{headers:{apikey:LV.key},signal:ac.signal});clearTimeout(t);if(r.ok){const j=await r.json();if(j.length)remote=j.map(x=>x.data)}}catch(e){}}
+ if(remote){const first=!P.length;P=remote;save();if(first)boot();else if(!location.hash||location.hash==='#/'||location.hash.startsWith('#/c/'))route()}
+ if(!P.length){app.innerHTML='<div class="empty">تعذر تحميل المنتجات. تأكد من الاتصال بالإنترنت وحدّث الصفحة.</div>'}
+}
+window.addEventListener('error',()=>{if(!app.children.length)app.innerHTML='<div class="empty">حدث خطأ في التحميل. حدّث الصفحة.</div>'});
 load();
